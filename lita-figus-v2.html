@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>Lita Figus — Mundial 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --verde: #00C853; --verde-dark: #009624; --rojo: #FF1744;
+    --amarillo: #FFD600; --azul-dark: #0A0F1E; --azul-mid: #121829;
+    --azul-card: #1A2236; --azul-border: #243050; --texto: #E8EDF5; --texto-dim: #7A8BAD;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--azul-dark); color: var(--texto); font-family: 'Nunito', sans-serif; overflow-x: hidden; }
+
+  /* SPLASH */
+  #splash { position: fixed; inset: 0; background: var(--azul-dark); z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: opacity 0.5s; }
+  #splash.hide { opacity: 0; pointer-events: none; }
+  #splash .logo-big { font-family: 'Bebas Neue', sans-serif; font-size: clamp(52px,15vw,88px); color: var(--verde); letter-spacing: 4px; line-height: 1; }
+  #splash .sub { font-size: 13px; font-weight: 700; letter-spacing: 6px; color: var(--texto-dim); text-transform: uppercase; }
+  #splash .ball { font-size: 48px; animation: spin 1.2s linear infinite; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  /* LOGIN */
+  #login-screen { position: fixed; inset: 0; background: var(--azul-dark); z-index: 500; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 32px; }
+  #login-screen.show { display: flex; }
+  .login-logo { font-family: 'Bebas Neue', sans-serif; font-size: 56px; color: var(--verde); letter-spacing: 4px; }
+  .login-logo span { color: var(--amarillo); }
+  .login-sub { font-size: 13px; font-weight: 700; letter-spacing: 4px; color: var(--texto-dim); text-transform: uppercase; text-align: center; }
+  .login-ball { font-size: 64px; }
+  .login-desc { font-size: 14px; font-weight: 600; color: var(--texto-dim); text-align: center; line-height: 1.6; max-width: 280px; }
+  .btn-google { display: flex; align-items: center; gap: 12px; background: #fff; color: #222; border: none; border-radius: 12px; padding: 14px 24px; font-family: 'Nunito', sans-serif; font-size: 15px; font-weight: 800; cursor: pointer; transition: all 0.15s; width: 100%; max-width: 300px; justify-content: center; }
+  .btn-google:hover { background: #f0f0f0; transform: scale(1.02); }
+  .btn-google:active { transform: scale(0.97); }
+  .btn-google img { width: 20px; height: 20px; }
+
+  /* HEADER */
+  header { position: sticky; top: 0; z-index: 100; background: rgba(10,15,30,0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--azul-border); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-family: 'Bebas Neue', sans-serif; font-size: 28px; color: var(--verde); letter-spacing: 2px; }
+  .logo span { color: var(--amarillo); }
+  .header-right { display: flex; gap: 8px; align-items: center; }
+  .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--verde); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; color: #000; cursor: pointer; border: 2px solid var(--verde); overflow: hidden; }
+  .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* NAV */
+  nav { display: flex; background: var(--azul-mid); border-bottom: 1px solid var(--azul-border); position: sticky; top: 57px; z-index: 99; }
+  nav button { flex: 1; padding: 11px 4px; font-family: 'Nunito', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; background: none; border: none; color: var(--texto-dim); cursor: pointer; transition: all 0.2s; border-bottom: 3px solid transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  nav button .nav-icon { font-size: 18px; }
+  nav button.active { color: var(--verde); border-bottom-color: var(--verde); }
+
+  /* PAGES */
+  .page { display: none; padding: 16px; padding-bottom: 24px; animation: fadeIn 0.25s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* STATS */
+  .stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 16px; }
+  .stat-card { background: var(--azul-card); border: 1px solid var(--azul-border); border-radius: 12px; padding: 12px 8px; text-align: center; }
+  .stat-card .stat-num { font-family: 'Bebas Neue', sans-serif; font-size: 28px; line-height: 1; }
+  .stat-card .stat-lbl { font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; opacity: 0.7; }
+  .stat-card.verde .stat-num { color: var(--verde); }
+  .stat-card.rojo .stat-num { color: var(--rojo); }
+  .stat-card.amarillo .stat-num { color: var(--amarillo); }
+
+  /* PROGRESS */
+  .progress-wrap { background: var(--azul-card); border: 1px solid var(--azul-border); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+  .progress-label span:last-child { color: var(--verde); }
+  .progress-bar { height: 8px; background: var(--azul-border); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--verde-dark), var(--verde)); border-radius: 4px; transition: width 0.5s ease; }
+
+  /* FILTERS */
+  .filter-bar { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .filter-bar::-webkit-scrollbar { display: none; }
+  .filter-btn { flex-shrink: 0; padding: 6px 14px; border-radius: 20px; font-family: 'Nunito', sans-serif; font-size: 11px; font-weight: 800; cursor: pointer; border: 1.5px solid var(--azul-border); background: var(--azul-card); color: var(--texto-dim); transition: all 0.15s; white-space: nowrap; }
+  .filter-btn.active { background: var(--verde); border-color: var(--verde); color: #000; }
+
+  /* SEARCH */
+  .search-wrap { position: relative; margin-bottom: 14px; }
+  .search-wrap input { width: 100%; background: var(--azul-card); border: 1.5px solid var(--azul-border); border-radius: 10px; padding: 10px 12px 10px 38px; color: var(--texto); font-family: 'Nunito', sans-serif; font-size: 14px; font-weight: 600; outline: none; transition: border-color 0.2s; }
+  .search-wrap input:focus { border-color: var(--verde); }
+  .search-wrap .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 16px; opacity: 0.5; }
+
+  /* GROUP */
+  .group-header { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 2px; color: var(--texto-dim); padding: 10px 0 6px; border-bottom: 1px solid var(--azul-border); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .group-header .group-count { font-family: 'Nunito', sans-serif; font-size: 11px; font-weight: 700; color: var(--verde); }
+
+  /* STICKER GRID */
+  .sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px,1fr)); gap: 6px; margin-bottom: 16px; }
+  .sticker { aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid var(--azul-border); background: var(--azul-card); transition: transform 0.1s; position: relative; overflow: hidden; user-select: none; }
+  .sticker:active { transform: scale(0.92); }
+  .sticker .sticker-num { font-family: 'Bebas Neue', sans-serif; font-size: 20px; line-height: 1; }
+  .sticker .sticker-name { font-size: 8px; font-weight: 700; text-align: center; padding: 0 3px; line-height: 1.2; opacity: 0.7; margin-top: 2px; }
+  .sticker .sticker-state { position: absolute; top: 4px; right: 4px; font-size: 10px; }
+  .sticker.tengo { background: rgba(0,200,83,0.12); border-color: var(--verde); }
+  .sticker.tengo .sticker-num { color: var(--verde); }
+  .sticker.falta { background: rgba(255,23,68,0.10); border-color: var(--rojo); }
+  .sticker.falta .sticker-num { color: var(--rojo); }
+  .sticker.repetida { background: rgba(255,214,0,0.10); border-color: var(--amarillo); }
+  .sticker.repetida .sticker-num { color: var(--amarillo); }
+  .sticker.repetida::after { content: '×2'; position: absolute; bottom: 3px; right: 4px; font-size: 9px; font-weight: 900; color: var(--amarillo); }
+  .sticker.saving { opacity: 0.5; }
+
+  /* MODAL */
+  #sticker-modal { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  #sticker-modal.open { opacity: 1; pointer-events: all; }
+  .modal-sheet { background: var(--azul-card); border: 1px solid var(--azul-border); border-radius: 20px 20px 0 0; padding: 20px 20px 36px; width: 100%; max-width: 480px; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.4,0,0.2,1); }
+  #sticker-modal.open .modal-sheet { transform: translateY(0); }
+  .modal-handle { width: 36px; height: 4px; background: var(--azul-border); border-radius: 2px; margin: 0 auto 16px; }
+  .modal-title { font-family: 'Bebas Neue', sans-serif; font-size: 26px; margin-bottom: 4px; }
+  .modal-subtitle { font-size: 12px; color: var(--texto-dim); font-weight: 600; margin-bottom: 20px; }
+  .modal-options { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+  .modal-opt { padding: 14px 8px; border-radius: 12px; border: 2px solid var(--azul-border); background: var(--azul-mid); cursor: pointer; text-align: center; transition: all 0.15s; font-family: 'Nunito', sans-serif; }
+  .modal-opt:active { transform: scale(0.95); }
+  .modal-opt .opt-icon { font-size: 24px; display: block; margin-bottom: 6px; }
+  .modal-opt .opt-label { font-size: 11px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
+  .modal-opt.opt-tengo { border-color: var(--verde); } .modal-opt.opt-tengo .opt-label { color: var(--verde); }
+  .modal-opt.opt-falta { border-color: var(--rojo); } .modal-opt.opt-falta .opt-label { color: var(--rojo); }
+  .modal-opt.opt-repetida { border-color: var(--amarillo); } .modal-opt.opt-repetida .opt-label { color: var(--amarillo); }
+  .modal-opt.opt-clear .opt-label { color: var(--texto-dim); }
+
+  /* MATCHES */
+  .section-title { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; margin-bottom: 12px; }
+  .section-title span { color: var(--verde); }
+  .sucursal-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .suc-card { background: var(--azul-card); border: 1.5px solid var(--azul-border); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.15s; }
+  .suc-card.selected { border-color: var(--verde); background: rgba(0,200,83,0.08); }
+  .suc-card:active { transform: scale(0.98); }
+  .suc-icon { font-size: 22px; }
+  .suc-info { flex: 1; }
+  .suc-name { font-weight: 800; font-size: 14px; }
+  .suc-addr { font-size: 11px; color: var(--texto-dim); font-weight: 600; margin-top: 1px; }
+  .suc-check { font-size: 18px; opacity: 0; transition: opacity 0.15s; }
+  .suc-card.selected .suc-check { opacity: 1; }
+  .match-card { background: var(--azul-card); border: 1px solid var(--azul-border); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 14px; animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+  .match-avatar { width: 44px; height: 44px; border-radius: 50%; background: rgba(0,200,83,0.15); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; overflow: hidden; }
+  .match-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .match-info { flex: 1; }
+  .match-name { font-weight: 800; font-size: 14px; margin-bottom: 2px; }
+  .match-detail { font-size: 11px; color: var(--texto-dim); font-weight: 600; }
+  .match-chips { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .chip { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 20px; }
+  .chip-verde { background: rgba(0,200,83,0.15); color: var(--verde); }
+  .chip-rojo { background: rgba(255,23,68,0.12); color: var(--rojo); }
+  .match-btn { background: var(--verde); border: none; border-radius: 10px; padding: 8px 12px; color: #000; font-family: 'Nunito', sans-serif; font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0; transition: all 0.15s; line-height: 1.3; }
+  .match-btn:active { transform: scale(0.95); }
+
+  /* INFO BOX */
+  .info-box { background: rgba(0,200,83,0.08); border: 1px solid rgba(0,200,83,0.2); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: 12px; font-weight: 600; color: var(--verde); line-height: 1.5; display: flex; gap: 10px; align-items: flex-start; }
+  .info-box .info-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+
+  /* ADMIN */
+  .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .admin-stat { background: var(--azul-card); border: 1px solid var(--azul-border); border-radius: 12px; padding: 14px 12px; }
+  .admin-stat .astat-num { font-family: 'Bebas Neue', sans-serif; font-size: 32px; line-height: 1; }
+  .admin-stat .astat-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: var(--texto-dim); margin-top: 4px; }
+  .admin-stat.highlight { background: rgba(0,200,83,0.08); border-color: rgba(0,200,83,0.25); }
+  .admin-stat.highlight .astat-num { color: var(--verde); }
+  .rank-list { background: var(--azul-card); border: 1px solid var(--azul-border); border-radius: 14px; overflow: hidden; margin-bottom: 16px; }
+  .rank-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--azul-border); }
+  .rank-item:last-child { border-bottom: none; }
+  .rank-pos { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--texto-dim); width: 24px; flex-shrink: 0; }
+  .rank-pos.gold { color: var(--amarillo); } .rank-pos.silver { color: #9EACC7; } .rank-pos.bronze { color: #C87941; }
+  .rank-info { flex: 1; }
+  .rank-name { font-weight: 800; font-size: 14px; }
+  .rank-country { font-size: 11px; color: var(--texto-dim); font-weight: 600; }
+  .rank-bar-wrap { width: 80px; }
+  .rank-bar { height: 6px; background: var(--azul-border); border-radius: 3px; overflow: hidden; margin-bottom: 3px; }
+  .rank-bar-fill { height: 100%; background: var(--rojo); border-radius: 3px; }
+  .rank-count { font-size: 10px; font-weight: 800; color: var(--rojo); text-align: right; }
+
+  /* EMPTY */
+  .empty-state { text-align: center; padding: 48px 24px; color: var(--texto-dim); }
+  .empty-state .empty-icon { font-size: 52px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; font-weight: 600; line-height: 1.5; }
+  .empty-state strong { color: var(--texto); }
+
+  /* LOADING */
+  .loading { text-align: center; padding: 32px; color: var(--texto-dim); font-size: 13px; font-weight: 600; }
+  .loading::after { content: ''; display: inline-block; width: 16px; height: 16px; border: 2px solid var(--azul-border); border-top-color: var(--verde); border-radius: 50%; animation: spin 0.8s linear infinite; margin-left: 8px; vertical-align: middle; }
+
+  /* TOAST */
+  #toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--verde); color: #000; font-family: 'Nunito', sans-serif; font-size: 13px; font-weight: 800; padding: 10px 20px; border-radius: 24px; opacity: 0; transition: all 0.3s; pointer-events: none; white-space: nowrap; z-index: 300; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.error { background: var(--rojo); color: #fff; }
+
+  .divider { height: 1px; background: var(--azul-border); margin: 16px 0; }
+
+  /* SOLICITUDES */
+  .solicitud-card { background: var(--azul-card); border: 1px solid var(--amarillo); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
+  .solicitud-title { font-weight: 800; font-size: 14px; margin-bottom: 4px; }
+  .solicitud-detail { font-size: 12px; color: var(--texto-dim); font-weight: 600; margin-bottom: 10px; }
+  .solicitud-btns { display: flex; gap: 8px; }
+  .btn-aceptar { background: var(--verde); border: none; border-radius: 8px; padding: 8px 16px; color: #000; font-family: 'Nunito', sans-serif; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .btn-rechazar { background: transparent; border: 1.5px solid var(--rojo); border-radius: 8px; padding: 8px 16px; color: var(--rojo); font-family: 'Nunito', sans-serif; font-size: 12px; font-weight: 800; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="ball">⚽</div>
+  <div class="logo-big">LITA FIGUS</div>
+  <div class="sub">Mundial 2026 · San Nicolás</div>
+</div>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-ball">⚽</div>
+  <div class="login-logo">LITA <span>FIGUS</span></div>
+  <div class="login-sub">Mundial 2026 · San Nicolás</div>
+  <div class="login-desc">Organizá tu colección y encontrá coleccionistas para hacer cambios en las sucursales de Librerías Lita.</div>
+  <button class="btn-google" onclick="loginGoogle()">
+    <img src="https://www.google.com/favicon.ico" alt="Google" />
+    Entrar con Google
+  </button>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- APP (oculto hasta login) -->
+<div id="app" style="display:none">
+
+  <header>
+    <div class="logo">LITA <span>FIGUS</span></div>
+    <div class="header-right">
+      <div class="user-avatar" id="user-avatar" onclick="cerrarSesion()" title="Cerrar sesión">?</div>
+    </div>
+  </header>
+
+  <nav>
+    <button class="active" onclick="goTo('album',this)"><span class="nav-icon">📋</span>MI ÁLBUM</button>
+    <button onclick="goTo('matches',this)"><span class="nav-icon">🔄</span>CAMBIOS</button>
+    <button onclick="goTo('solicitudes',this)"><span class="nav-icon">🔔</span>AVISOS</button>
+    <button onclick="goTo('admin',this)"><span class="nav-icon">📊</span>ADMIN</button>
+  </nav>
+
+  <!-- ALBUM -->
+  <div class="page active" id="page-album">
+    <div class="stats-row">
+      <div class="stat-card verde"><div class="stat-num" id="cnt-tengo">0</div><div class="stat-lbl">✅ Tengo</div></div>
+      <div class="stat-card rojo"><div class="stat-num" id="cnt-falta">0</div><div class="stat-lbl">❌ Faltan</div></div>
+      <div class="stat-card amarillo"><div class="stat-num" id="cnt-rep">0</div><div class="stat-lbl">🔁 Repetidas</div></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-label"><span>Progreso del álbum</span><span id="pct">0%</span></div>
+      <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+    </div>
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="setFilter('all',this)">Todas</button>
+      <button class="filter-btn" onclick="setFilter('falta',this)">❌ Me faltan</button>
+      <button class="filter-btn" onclick="setFilter('tengo',this)">✅ Tengo</button>
+      <button class="filter-btn" onclick="setFilter('repetida',this)">🔁 Repetidas</button>
+      <button class="filter-btn" onclick="setFilter('',this)">⬜ Sin marcar</button>
+    </div>
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="search-input" placeholder="Buscar por número o país..." oninput="renderAlbum()" />
+    </div>
+    <div id="album-container"><div class="loading">Cargando tu colección</div></div>
+  </div>
+
+  <!-- MATCHES -->
+  <div class="page" id="page-matches">
+    <div class="info-box">
+      <span class="info-icon">💡</span>
+      <span>El sistema cruza tus repetidas con las que le faltan a otros coleccionistas. El encuentro siempre en una sucursal Lita.</span>
+    </div>
+    <div class="section-title">Tu <span>sucursal</span> preferida</div>
+    <div class="sucursal-row" id="sucursal-row"></div>
+    <div class="divider"></div>
+    <div class="section-title">Posibles <span>cambios</span></div>
+    <div id="matches-container"><div class="empty-state"><div class="empty-icon">🔄</div><p>Elegí tu sucursal y marcá tus figuritas para ver matches.</p></div></div>
+  </div>
+
+  <!-- SOLICITUDES -->
+  <div class="page" id="page-solicitudes">
+    <div class="section-title">Solicitudes <span>recibidas</span></div>
+    <div id="solicitudes-container"><div class="loading">Cargando</div></div>
+  </div>
+
+  <!-- ADMIN -->
+  <div class="page" id="page-admin">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+      <div class="section-title" style="margin:0">Panel <span>Admin</span></div>
+      <span style="background:rgba(255,214,0,0.15);color:var(--amarillo);border:1px solid rgba(255,214,0,0.3);font-size:10px;font-weight:800;padding:3px 10px;border-radius:20px;letter-spacing:1px">🔑 LITA</span>
+    </div>
+    <div class="admin-grid" id="admin-stats">
+      <div class="admin-stat highlight"><div class="astat-num" id="a-usuarios">—</div><div class="astat-lbl">Usuarios</div></div>
+      <div class="admin-stat"><div class="astat-num" id="a-matches" style="color:var(--rojo)">—</div><div class="astat-lbl">Solicitudes</div></div>
+    </div>
+    <div class="section-title">Las más <span>buscadas</span> 🔥</div>
+    <div class="rank-list" id="rank-list"><div class="loading">Cargando estadísticas</div></div>
+    <div class="info-box" style="background:rgba(255,214,0,0.06);border-color:rgba(255,214,0,0.2);color:var(--amarillo);">
+      <span class="info-icon">📦</span>
+      <span>Usá este ranking para pedir más stock a los proveedores o armar sorteos.</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- STICKER MODAL -->
+<div id="sticker-modal" onclick="closeModal(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-title">FIG #001</div>
+    <div class="modal-subtitle" id="modal-subtitle"></div>
+    <div class="modal-options">
+      <div class="modal-opt opt-tengo" onclick="setState('tengo')"><span class="opt-icon">✅</span><span class="opt-label">Tengo</span></div>
+      <div class="modal-opt opt-falta" onclick="setState('falta')"><span class="opt-icon">❌</span><span class="opt-label">Falta</span></div>
+      <div class="modal-opt opt-repetida" onclick="setState('repetida')"><span class="opt-icon">🔁</span><span class="opt-label">Repetida</span></div>
+      <div class="modal-opt opt-clear" onclick="setState('')" style="grid-column:span 3"><span class="opt-label">⬜ Limpiar marca</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── SUPABASE ────────────────────────────────────────────────────────────────
+const SUPABASE_URL = 'https://rolvibsbrzsgkfjmsief.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJvbHZpYnNicnpzZ2tmam1zaWVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMTU5MzIsImV4cCI6MjA5MTg5MTkzMn0.3FQdw2uB4EdYiPRTk65aDLNHrr05YP-yx5AkFlpmx3M';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const GRUPOS = [
+  { nombre:"PORTADA & ESPECIALES", stickers:[{id:"COV",num:"COV",nombre:"Portada Mundial"},{id:"FIFA",num:"FIFA",nombre:"Logo FIFA"},{id:"MX1",num:"MX1",nombre:"Estadio Azteca"},{id:"US1",num:"US1",nombre:"MetLife Stadium"},{id:"CA1",num:"CA1",nombre:"BMO Field"}] },
+  { nombre:"GRUPO A — ARGENTINA", stickers:[{id:"ARG1",num:"ARG1",nombre:"Escudo"},{id:"ARG2",num:"ARG2",nombre:"Messi"},{id:"ARG3",num:"ARG3",nombre:"Di María"},{id:"ARG4",num:"ARG4",nombre:"De Paul"},{id:"ARG5",num:"ARG5",nombre:"Álvarez"},{id:"ARG6",num:"ARG6",nombre:"Mac Allister"},{id:"ARG7",num:"ARG7",nombre:"Martínez E."},{id:"ARG8",num:"ARG8",nombre:"Otamendi"},{id:"ARG9",num:"ARG9",nombre:"Romero"},{id:"ARG10",num:"ARG10",nombre:"Acuña"}] },
+  { nombre:"GRUPO A — BRASIL", stickers:[{id:"BRA1",num:"BRA1",nombre:"Escudo"},{id:"BRA2",num:"BRA2",nombre:"Vinicius Jr."},{id:"BRA3",num:"BRA3",nombre:"Rodrygo"},{id:"BRA4",num:"BRA4",nombre:"Raphinha"},{id:"BRA5",num:"BRA5",nombre:"Paquetá"},{id:"BRA6",num:"BRA6",nombre:"Militão"},{id:"BRA7",num:"BRA7",nombre:"Alisson"},{id:"BRA8",num:"BRA8",nombre:"Danilo"}] },
+  { nombre:"GRUPO B — FRANCIA", stickers:[{id:"FRA1",num:"FRA1",nombre:"Escudo"},{id:"FRA2",num:"FRA2",nombre:"Mbappé"},{id:"FRA3",num:"FRA3",nombre:"Griezmann"},{id:"FRA4",num:"FRA4",nombre:"Camavinga"},{id:"FRA5",num:"FRA5",nombre:"Tchouaméni"},{id:"FRA6",num:"FRA6",nombre:"Maignan"},{id:"FRA7",num:"FRA7",nombre:"Upamecano"},{id:"FRA8",num:"FRA8",nombre:"T. Hernández"}] },
+  { nombre:"GRUPO B — ESPAÑA", stickers:[{id:"ESP1",num:"ESP1",nombre:"Escudo"},{id:"ESP2",num:"ESP2",nombre:"Yamal"},{id:"ESP3",num:"ESP3",nombre:"Pedri"},{id:"ESP4",num:"ESP4",nombre:"Morata"},{id:"ESP5",num:"ESP5",nombre:"Rodri"},{id:"ESP6",num:"ESP6",nombre:"Le Normand"},{id:"ESP7",num:"ESP7",nombre:"Unai Simón"}] },
+  { nombre:"GRUPO C — ALEMANIA", stickers:[{id:"GER1",num:"GER1",nombre:"Escudo"},{id:"GER2",num:"GER2",nombre:"Musiala"},{id:"GER3",num:"GER3",nombre:"Wirtz"},{id:"GER4",num:"GER4",nombre:"Füllkrug"},{id:"GER5",num:"GER5",nombre:"Kimmich"},{id:"GER6",num:"GER6",nombre:"Rüdiger"},{id:"GER7",num:"GER7",nombre:"Neuer"}] },
+  { nombre:"GRUPO C — PORTUGAL", stickers:[{id:"POR1",num:"POR1",nombre:"Escudo"},{id:"POR2",num:"POR2",nombre:"Cristiano"},{id:"POR3",num:"POR3",nombre:"B. Félix"},{id:"POR4",num:"POR4",nombre:"Leão"},{id:"POR5",num:"POR5",nombre:"Vitinha"},{id:"POR6",num:"POR6",nombre:"Rúben Dias"},{id:"POR7",num:"POR7",nombre:"Costa D."}] },
+  { nombre:"GRUPO D — INGLATERRA", stickers:[{id:"ENG1",num:"ENG1",nombre:"Escudo"},{id:"ENG2",num:"ENG2",nombre:"Bellingham"},{id:"ENG3",num:"ENG3",nombre:"Saka"},{id:"ENG4",num:"ENG4",nombre:"Kane"},{id:"ENG5",num:"ENG5",nombre:"Foden"},{id:"ENG6",num:"ENG6",nombre:"Trippier"},{id:"ENG7",num:"ENG7",nombre:"Pickford"}] },
+  { nombre:"GRUPO D — URUGUAY", stickers:[{id:"URU1",num:"URU1",nombre:"Escudo"},{id:"URU2",num:"URU2",nombre:"Valverde"},{id:"URU3",num:"URU3",nombre:"Núñez"},{id:"URU4",num:"URU4",nombre:"Araújo"},{id:"URU5",num:"URU5",nombre:"Bentancur"}] },
+  { nombre:"ESTRELLAS MUNDIALES", stickers:[{id:"ST1",num:"ST1",nombre:"Haaland"},{id:"ST2",num:"ST2",nombre:"Salah"},{id:"ST3",num:"ST3",nombre:"Osimhen"},{id:"ST4",num:"ST4",nombre:"De Bruyne"},{id:"ST5",num:"ST5",nombre:"Pedri"},{id:"ST6",num:"ST6",nombre:"Wirtz"},{id:"ST7",num:"ST7",nombre:"Musiala"},{id:"ST8",num:"ST8",nombre:"Yamal"}] }
+];
+
+const SUCURSALES = [
+  { id:"mitre",  nombre:"Lita — Mitre",  dir:"Mitre 148, San Nicolás",      icon:"📚" },
+  { id:"nacion", nombre:"Lita — Nación", dir:"Av. Nación 305, San Nicolás",  icon:"🏫" },
+  { id:"alvear", nombre:"Lita — Alvear", dir:"Alvear 890, San Nicolás",      icon:"📖" },
+  { id:"colon",  nombre:"Lita — Colón",  dir:"Colón 220, San Nicolás",       icon:"🎒" },
+];
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let currentUser = null;
+let coleccion = {};
+let sucursalSel = '';
+let currentFilter = 'all';
+let currentSticker = null;
+let savingQueue = {};
+
+// ─── AUTH ─────────────────────────────────────────────────────────────────────
+async function loginGoogle() {
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.href }
+  });
+  if (error) showToast('Error al iniciar sesión', true);
+}
+
+async function cerrarSesion() {
+  if (!confirm('¿Cerrar sesión?')) return;
+  await sb.auth.signOut();
+  location.reload();
+}
+
+sb.auth.onAuthStateChange(async (event, session) => {
+  if (session?.user) {
+    currentUser = session.user;
+    await iniciarApp();
+  } else {
+    document.getElementById('splash').classList.add('hide');
+    document.getElementById('login-screen').classList.add('show');
+  }
+});
+
+async function iniciarApp() {
+  // Avatar
+  const av = document.getElementById('user-avatar');
+  if (currentUser.user_metadata?.avatar_url) {
+    av.innerHTML = `<img src="${currentUser.user_metadata.avatar_url}" />`;
+  } else {
+    av.textContent = (currentUser.user_metadata?.full_name || 'U')[0].toUpperCase();
+  }
+
+  // Cargar colección desde Supabase
+  const { data } = await sb.from('coleccion').select('sticker_id, estado').eq('user_id', currentUser.id);
+  if (data) data.forEach(r => { coleccion[r.sticker_id] = r.estado; });
+
+  // Cargar sucursal
+  const { data: perfil } = await sb.from('perfiles').select('sucursal_id').eq('id', currentUser.id).single();
+  if (perfil?.sucursal_id) sucursalSel = perfil.sucursal_id;
+
+  document.getElementById('splash').classList.add('hide');
+  document.getElementById('app').style.display = 'block';
+  renderAlbum();
+}
+
+// ─── NAV ─────────────────────────────────────────────────────────────────────
+function goTo(page, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  btn.classList.add('active');
+  if (page === 'matches') renderMatches();
+  if (page === 'solicitudes') renderSolicitudes();
+  if (page === 'admin') renderAdmin();
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAlbum();
+}
+
+// ─── ALBUM ───────────────────────────────────────────────────────────────────
+function renderAlbum() {
+  const q = document.getElementById('search-input')?.value.toLowerCase() || '';
+  const container = document.getElementById('album-container');
+  if (!container) return;
+  container.innerHTML = '';
+
+  let total = 0, tengo = 0, falta = 0, rep = 0;
+  GRUPOS.forEach(g => { total += g.stickers.length; });
+  Object.values(coleccion).forEach(v => {
+    if (v === 'tengo') tengo++;
+    else if (v === 'falta') falta++;
+    else if (v === 'repetida') rep++;
+  });
+
+  document.getElementById('cnt-tengo').textContent = tengo;
+  document.getElementById('cnt-falta').textContent = falta;
+  document.getElementById('cnt-rep').textContent = rep;
+  const pct = Math.round((tengo / total) * 100);
+  document.getElementById('pct').textContent = pct + '%';
+  document.getElementById('prog-fill').style.width = pct + '%';
+
+  GRUPOS.forEach(grupo => {
+    const filtered = grupo.stickers.filter(s => {
+      const estado = coleccion[s.id] || '';
+      const mf = currentFilter === 'all' || estado === currentFilter || (currentFilter === '' && !estado);
+      const ms = !q || s.num.toLowerCase().includes(q) || s.nombre.toLowerCase().includes(q) || grupo.nombre.toLowerCase().includes(q);
+      return mf && ms;
+    });
+    if (!filtered.length) return;
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<div class="group-header"><span>${grupo.nombre}</span><span class="group-count">${filtered.length} fig.</span></div><div class="sticker-grid"></div>`;
+    container.appendChild(wrap);
+    const grid = wrap.querySelector('.sticker-grid');
+
+    filtered.forEach(s => {
+      const estado = coleccion[s.id] || '';
+      const div = document.createElement('div');
+      div.className = 'sticker' + (estado ? ' ' + estado : '') + (savingQueue[s.id] ? ' saving' : '');
+      div.id = 'sticker-el-' + s.id;
+      div.innerHTML = `<div class="sticker-num">${s.num}</div><div class="sticker-name">${s.nombre}</div>${estado==='tengo'?'<div class="sticker-state">✅</div>':estado==='falta'?'<div class="sticker-state">❌</div>':''}`;
+      div.onclick = () => openModal(s);
+      grid.appendChild(div);
+    });
+  });
+}
+
+// ─── MODAL ───────────────────────────────────────────────────────────────────
+function openModal(s) {
+  currentSticker = s;
+  document.getElementById('modal-title').textContent = 'FIGURITA ' + s.num;
+  document.getElementById('modal-subtitle').textContent = s.nombre;
+  document.getElementById('sticker-modal').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('sticker-modal')) {
+    document.getElementById('sticker-modal').classList.remove('open');
+  }
+}
+
+async function setState(estado) {
+  if (!currentSticker || !currentUser) return;
+  document.getElementById('sticker-modal').classList.remove('open');
+
+  const id = currentSticker.id;
+  savingQueue[id] = true;
+  const elems = document.querySelectorAll('#sticker-el-' + id);
+  elems.forEach(el => el.classList.add('saving'));
+
+  if (estado === '') {
+    delete coleccion[id];
+    await sb.from('coleccion').delete().eq('user_id', currentUser.id).eq('sticker_id', id);
+  } else {
+    coleccion[id] = estado;
+    await sb.from('coleccion').upsert({ user_id: currentUser.id, sticker_id: id, estado, updated_at: new Date().toISOString() }, { onConflict: 'user_id,sticker_id' });
+  }
+
+  delete savingQueue[id];
+  renderAlbum();
+  showToast(estado === 'tengo' ? '✅ Marcada como Tengo' : estado === 'falta' ? '❌ Marcada como Falta' : estado === 'repetida' ? '🔁 Marcada como Repetida' : '⬜ Marca quitada');
+}
+
+// ─── MATCHES ─────────────────────────────────────────────────────────────────
+async function renderMatches() {
+  // Sucursales
+  const sucRow = document.getElementById('sucursal-row');
+  sucRow.innerHTML = '';
+  SUCURSALES.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'suc-card' + (sucursalSel === s.id ? ' selected' : '');
+    div.innerHTML = `<span class="suc-icon">${s.icon}</span><div class="suc-info"><div class="suc-name">${s.nombre}</div><div class="suc-addr">${s.dir}</div></div><span class="suc-check">✅</span>`;
+    div.onclick = async () => {
+      sucursalSel = s.id;
+      await sb.from('perfiles').update({ sucursal_id: s.id }).eq('id', currentUser.id);
+      renderMatches();
+    };
+    sucRow.appendChild(div);
+  });
+
+  const container = document.getElementById('matches-container');
+  const misRepetidas = Object.keys(coleccion).filter(id => coleccion[id] === 'repetida');
+  const meFaltan = Object.keys(coleccion).filter(id => coleccion[id] === 'falta');
+
+  if (!misRepetidas.length && !meFaltan.length) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">🔄</div><p>Marcá tus figuritas primero.<br><strong>Repetidas</strong> para dar · <strong>Faltan</strong> para buscar.</p></div>`;
+    return;
+  }
+
+  container.innerHTML = '<div class="loading">Buscando matches</div>';
+
+  const { data, error } = await sb.rpc('buscar_matches', {
+    p_user_id: currentUser.id,
+    p_sucursal: sucursalSel || null
+  });
+
+  if (error || !data?.length) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">😅</div><p>No hay matches por ahora.<br>Invitá más amigos a usar la app o cambiá de sucursal.</p></div>`;
+    return;
+  }
+
+  container.innerHTML = '';
+  data.forEach((m, i) => {
+    const suc = SUCURSALES.find(s => s.id === m.match_sucursal);
+    const div = document.createElement('div');
+    div.className = 'match-card';
+    div.style.animationDelay = (i * 0.06) + 's';
+    div.innerHTML = `
+      <div class="match-avatar">👤</div>
+      <div class="match-info">
+        <div class="match-name">${m.match_nombre}</div>
+        <div class="match-detail">📍 ${suc ? suc.nombre : 'Sucursal Lita'}</div>
+        <div class="match-chips">
+          ${m.podes_darle ? `<span class="chip chip-verde">🔁 Dás ${m.podes_darle}</span>` : ''}
+          ${m.podes_recibir ? `<span class="chip chip-rojo">🎯 Recibís ${m.podes_recibir}</span>` : ''}
+        </div>
+      </div>
+      <button class="match-btn" onclick="enviarSolicitud('${m.match_user_id}','${m.match_nombre}','${m.match_sucursal || sucursalSel}')">PEDIR<br>CAMBIO</button>
+    `;
+    container.appendChild(div);
+  });
+}
+
+async function enviarSolicitud(paraUserId, nombre, sucursalId) {
+  if (!currentUser) return;
+  const suc = SUCURSALES.find(s => s.id === sucursalId);
+  const { error } = await sb.from('solicitudes').insert({
+    de_user: currentUser.id,
+    para_user: paraUserId,
+    sucursal_id: sucursalId,
+    mensaje: `¡Hola! Vi que podemos hacer un cambio. Te propongo encontrarnos en ${suc ? suc.nombre : 'una sucursal Lita'}.`
+  });
+  if (error) { showToast('Error al enviar solicitud', true); return; }
+  showToast(`✅ Solicitud enviada a ${nombre}`);
+}
+
+// ─── SOLICITUDES ─────────────────────────────────────────────────────────────
+async function renderSolicitudes() {
+  const container = document.getElementById('solicitudes-container');
+  container.innerHTML = '<div class="loading">Cargando</div>';
+
+  const { data } = await sb.from('solicitudes')
+    .select('*, de_perfil:perfiles!solicitudes_de_user_fkey(nombre)')
+    .eq('para_user', currentUser.id)
+    .eq('estado', 'pendiente')
+    .order('created_at', { ascending: false });
+
+  if (!data?.length) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">🔔</div><p>No tenés solicitudes pendientes.</p></div>`;
+    return;
+  }
+
+  container.innerHTML = '';
+  data.forEach(s => {
+    const suc = SUCURSALES.find(su => su.id === s.sucursal_id);
+    const div = document.createElement('div');
+    div.className = 'solicitud-card';
+    div.innerHTML = `
+      <div class="solicitud-title">👤 ${s.de_perfil?.nombre || 'Un coleccionista'} quiere hacer un cambio</div>
+      <div class="solicitud-detail">📍 ${suc ? suc.nombre : s.sucursal_id} · ${new Date(s.created_at).toLocaleDateString('es-AR')}</div>
+      <div style="font-size:13px;color:var(--texto-dim);margin-bottom:10px;">${s.mensaje}</div>
+      <div class="solicitud-btns">
+        <button class="btn-aceptar" onclick="responderSolicitud(${s.id},'aceptado')">✅ Aceptar</button>
+        <button class="btn-rechazar" onclick="responderSolicitud(${s.id},'rechazado')">❌ Rechazar</button>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+async function responderSolicitud(id, estado) {
+  await sb.from('solicitudes').update({ estado }).eq('id', id);
+  showToast(estado === 'aceptado' ? '✅ ¡Cambio aceptado! Coordiná en la sucursal.' : '❌ Solicitud rechazada');
+  renderSolicitudes();
+}
+
+// ─── ADMIN ───────────────────────────────────────────────────────────────────
+async function renderAdmin() {
+  // Contar usuarios
+  const { count: usuarios } = await sb.from('perfiles').select('*', { count: 'exact', head: true });
+  const { count: solicitudes } = await sb.from('solicitudes').select('*', { count: 'exact', head: true });
+  document.getElementById('a-usuarios').textContent = usuarios || 0;
+  document.getElementById('a-matches').textContent = solicitudes || 0;
+
+  // Top figuritas más buscadas
+  const { data } = await sb.from('coleccion').select('sticker_id').eq('estado', 'falta');
+  const rankList = document.getElementById('rank-list');
+
+  if (!data?.length) {
+    rankList.innerHTML = '<div class="loading">Sin datos aún</div>';
+    return;
+  }
+
+  const counts = {};
+  data.forEach(r => { counts[r.sticker_id] = (counts[r.sticker_id] || 0) + 1; });
+  const sorted = Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0,7);
+  const max = sorted[0]?.[1] || 1;
+
+  const allStickers = GRUPOS.flatMap(g => g.stickers);
+  rankList.innerHTML = sorted.map(([id, cnt], i) => {
+    const s = allStickers.find(x => x.id === id) || { num: id, nombre: '—' };
+    return `<div class="rank-item">
+      <div class="rank-pos ${i===0?'gold':i===1?'silver':i===2?'bronze':''}">${i+1}</div>
+      <div class="rank-info"><div class="rank-name">${s.num}</div><div class="rank-country">${s.nombre}</div></div>
+      <div class="rank-bar-wrap"><div class="rank-bar"><div class="rank-bar-fill" style="width:${Math.round(cnt/max*100)}%"></div></div><div class="rank-count">${cnt} usuarios</div></div>
+    </div>`;
+  }).join('');
+}
+
+// ─── TOAST ───────────────────────────────────────────────────────────────────
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isError ? ' error' : '');
+  setTimeout(() => t.className = '', 2500);
+}
+</script>
+</body>
+</html>
